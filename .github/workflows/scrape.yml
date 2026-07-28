@@ -1,26 +1,28 @@
-name: Scrape Table Sums
-
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-
+name: Playwright Table Scraper 23f2005160@ds.study.iitm.ac.in
+on: [push, workflow_dispatch]
 jobs:
   scrape-and-sum:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install Playwright & dependencies
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+      - run: npm init -y && npm install playwright && npx playwright install chromium --with-deps
+      - name: Create and Run Script
         run: |
-          pip install playwright
-          playwright install --with-deps chromium
-
-      - name: Run Playwright scrape for 23f2005160@ds.study.iitm.ac.in
-        run: python scrape_tables.py
+          cat << 'EOF' > scraper.js
+          const { chromium } = require('playwright');
+          const urls = ["https://sanand0.github.io/tdsdata/js_table/?seed=16", /* add rest */ ];
+          (async () => {
+              const browser = await chromium.launch();
+              const page = await browser.newPage();
+              let total = 0;
+              for (const url of urls) {
+                  await page.goto(url);
+                  await page.waitForSelector('table');
+                  total += await page.evaluate(() => Array.from(document.querySelectorAll('td')).map(td => parseFloat(td.innerText)).filter(val => !isNaN(val)).reduce((a, b) => a + b, 0));
+              }
+              console.log("Total sum:", total);
+              await browser.close();
+          })();
+          EOF
+          node scraper.js
